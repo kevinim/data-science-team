@@ -59,3 +59,9 @@ Sources:
 - JSON schema, names, score ranges/grade mapping, duplicate campus checks and six-district dropdown coverage.
 - Live GitHub Pages browser regression for base map, ZIP selection, school search, district filter, official links and map-layer freshness warnings.
 - Automated status labels must never state that an unverified layer is current.
+
+## Frisco 2026–27 local snapshot
+
+- `frisco-borders-2627.json` is a fallback copy of Frisco ISD's official zone-finder file (`https://static.friscoisd.org/js/json/school.borders.2627.json`), saved with its retrieval date and SHA-256 in `metadata`.
+- The dashboard still loads the live file first. It switches to the snapshot only when the live file fails, and the status panel says so with the snapshot date.
+- Refresh it with `node scripts/refresh-frisco-snapshot.mjs`. The script applies the same checks as the dashboard's converter and does not overwrite the file if the download is malformed.

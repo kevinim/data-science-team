@@ -297,17 +297,31 @@ function convertFriscoZones(data){
 }
 async function loadBoundaryData(){
  const sources=[
-  {district:'FISD',url:'https://static.friscoisd.org/js/json/school.borders.2627.json',label:'Frisco 2026–27 (공식 검색기)'},
+  {district:'FISD',url:'https://static.friscoisd.org/js/json/school.borders.2627.json',fallback:'./frisco-borders-2627.json',label:'Frisco 2026–27 (공식 검색기)'},
   {district:'PISD',url:'./plano-attendance-2025.geojson',label:'Plano 2025–26 (공식 GIS, 2026–27 미검증)'},
   {district:'AISD',url:'./allen-attendance-historical.geojson',label:'Allen 2019·2023'}
  ];
  const results=await Promise.all(sources.map(async x=>{
   try{
-   const r=await fetch(x.url,{cache:'no-store'});
-   if(!r.ok)throw Error('HTTP '+r.status);
-   const j=await r.json();
-   if(x.district==='FISD')state.zoneData.FISD=convertFriscoZones(j);
+   if(x.district==='FISD'){
+    try{
+     const r=await fetch(x.url,{cache:'no-store'});
+     if(!r.ok)throw Error('HTTP '+r.status);
+     state.zoneData.FISD=convertFriscoZones(await r.json());
+    }catch(liveErr){
+     console.warn('Frisco live boundaries unavailable, using local snapshot:',liveErr);
+     const r=await fetch(x.fallback,{cache:'no-store'});
+     if(!r.ok)throw Error('실시간 '+liveErr.message+' / 스냅샷 HTTP '+r.status);
+     const snap=await r.json();
+     if(snap.metadata?.schoolYear!=='2026–27'||!Array.isArray(snap.data))throw Error('Frisco 스냅샷 형식 오류');
+     state.zoneData.FISD=convertFriscoZones(snap.data);
+     return x.label+': '+state.zoneData.FISD.length+'개 · 학군 서버 응답 없음, 로컬 스냅샷('+snap.metadata.retrievedAt+') 사용';
+    }
+   }
    else{
+    const r=await fetch(x.url,{cache:'no-store'});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    const j=await r.json();
     if(j.type!=='FeatureCollection'||!Array.isArray(j.features))throw Error('GeoJSON 형식 오류');
     state.zoneData[x.district]=j.features.filter(f=>f.geometry&&f.properties?.school);
    }
