@@ -72,4 +72,43 @@ check('HTML IDs have no duplicates', () => {
  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(x => x[1]);
  assert.equal(new Set(ids).size, ids.length);
 });
+// --- Home address lookup -------------------------------------------------
+const geoSandbox = {};
+new Script(readFileSync(new URL('../docs/geo-utils.js', import.meta.url), 'utf8'), {filename: 'docs/geo-utils.js'}).runInNewContext(geoSandbox);
+const G = geoSandbox.GeoUtils;
+check('geo-utils loads before the inline script', () => assert.ok(html.indexOf('src="./geo-utils.js"') > -1 && html.indexOf('src="./geo-utils.js"') < html.indexOf("'use strict';")));
+check('address lookup UI is present and wired', () => {
+ for (const id of ['addrForm','homeAddress','homeAddressBtn','homeAddressClear','addrResult']) assert.ok(html.includes('id="' + id + '"'), id);
+ assert.ok(inline.includes("el('addrForm').onsubmit=lookupHomeAddress"));
+ assert.ok(inline.includes("el('homeAddressClear').onclick=clearHomeAddress"));
+});
+check('point-in-polygon handles holes', () => {
+ const square = [[0,0],[10,0],[10,10],[0,10],[0,0]], hole = [[4,4],[6,4],[6,6],[4,6],[4,4]];
+ const poly = {type:'Polygon', coordinates:[square, hole]};
+ assert.equal(G.geometryContains(poly, [2, 2]), true);   // [lat,lng]
+ assert.equal(G.geometryContains(poly, [5, 5]), false);  // inside the hole
+ assert.equal(G.geometryContains(poly, [12, 5]), false);
+ assert.equal(G.geometryContains({type:'MultiPolygon', coordinates:[[square]]}, [5, 5]), true);
+});
+check('a West Plano point resolves to exactly ZIP 75093', () => {
+ const hits = zips.features.filter(f => G.geometryContains(f.geometry, [33.019, -96.815])).map(f => String(f.properties.ZCTA5CE20));
+ assert.deepEqual(hits, ['75093']);
+});
+check('Plano campuses fall inside their own 2025–26 zone (>=95%)', () => {
+ const key=s=>String(s||'').toLowerCase().replace(/\b(dr|doctor|elementary|middle|senior|sr|high|school|campus)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+ const campuses = legacySchools.schools.filter(s => s.district === 'PISD' && Array.isArray(s.ll));
+ const own = campuses.filter(s => plano.features.some(f => (s.type==='high'?['high','senior']:[s.type]).includes(f.properties.gradeLevel) && key(f.properties.school) === key(s.name) && G.geometryContains(f.geometry, s.ll)));
+ assert.ok(own.length / campuses.length >= 0.95, own.length + '/' + campuses.length);
+});
+check('study-area bounds reject far-away geocodes', () => {
+ assert.equal(G.inStudyArea([33.019, -96.815]), true);
+ assert.equal(G.inStudyArea([40.95, -73.96]), false);  // NJ
+ assert.equal(G.inStudyArea(['x', 1]), false);
+});
+check('catalog loader no longer hard-fails on exact counts', () => {
+ assert.ok(!inline.includes("valid.length!==84"));
+ assert.ok(!inline.includes("verified.length!==31"));
+});
+check('route overlay ignores stale responses', () => assert.ok(inline.includes('if(seq!==routeSeq)return')));
+
 console.log('Dashboard QA: ' + tests + ' checks passed.');
