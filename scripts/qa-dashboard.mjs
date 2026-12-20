@@ -111,4 +111,10 @@ check('catalog loader no longer hard-fails on exact counts', () => {
 });
 check('route overlay ignores stale responses', () => assert.ok(inline.includes('if(seq!==routeSeq)return')));
 
+check('unrated campuses in A-only districts are labelled, not shown as failed', () => {
+ assert.ok(inline.includes("A_ONLY_DISTRICTS=new Set(['FISD','PISD','AISD','PROSPER'])"));
+ assert.ok(!inline.includes("'TEA 점수 미확인':`2026"));
+ assert.ok(!ratings.data.some(r => /plano west/i.test(r.name)), 'Plano West must not get an invented score');
+});
+
 console.log('Dashboard QA: ' + tests + ' checks passed.');
