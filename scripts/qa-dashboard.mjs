@@ -112,11 +112,6 @@ check('catalog loader no longer hard-fails on exact counts', () => {
 });
 check('route overlay ignores stale responses', () => assert.ok(inline.includes('if(seq!==routeSeq)return')));
 
-check('unrated campuses in A-only districts are labelled, not shown as failed', () => {
- assert.ok(inline.includes("A_ONLY_DISTRICTS=new Set(['FISD','PISD','AISD','PROSPER'])"));
- assert.ok(!inline.includes("'TEA 점수 미확인':`2026"));
- assert.ok(!ratings.data.some(r => /plano west/i.test(r.name)), 'Plano West must not get an invented score');
-});
 // --- Frisco 2026–27 local snapshot -------------------------------------------
 const frisco = JSON.parse(readFileSync(new URL('../docs/frisco-borders-2627.json', import.meta.url), 'utf8'));
 check('Frisco snapshot carries provenance metadata', () => {
@@ -157,6 +152,35 @@ check('retired reviewed.html only redirects to the dashboard', () => {
  const old = readFileSync(new URL('../docs/reviewed.html', import.meta.url), 'utf8');
  assert.ok(old.includes('http-equiv="refresh"') && old.includes('url=./'));
  assert.ok(!old.includes('<script'));
+});
+// --- Official TEA 2026 scores ---------------------------------------------------
+const teaFile = JSON.parse(readFileSync(new URL('../docs/tea-2026-campus-ratings.json', import.meta.url), 'utf8'));
+check('TEA 2026 file covers all six districts with provenance', () => {
+ assert.equal(teaFile.metadata.year, 2026);
+ assert.match(teaFile.metadata.sha256, /^[0-9a-f]{64}$/);
+ assert.ok(teaFile.metadata.sourceUrl.startsWith('https://tea.texas.gov/'));
+ for (const d of ['FISD','PISD','AISD','PROSPER','LISD','CFB']) assert.ok(teaFile.campuses.filter(c => c.district === d).length >= 20, d);
+ assert.ok(teaFile.campuses.every(c => /^\d{9}$/.test(c.id) && (c.score === null ? c.rating === 'Not Rated' : Number.isInteger(c.score) && c.score >= 0 && c.score <= 100)));
+ assert.ok(teaFile.campuses.every(c => c.score === null || c.rating === (c.score >= 90 ? 'A' : c.score >= 80 ? 'B' : c.score >= 70 ? 'C' : c.score >= 60 ? 'D' : 'F')));
+});
+check('every DFWChild A-list score agrees with TEA by campus id', () => {
+ const byId = new Map(teaFile.campuses.map(c => [c.id, c]));
+ for (const r of ratings.data) {
+  const id = r.official.match(/id=(\d{9})/)?.[1];
+  assert.ok(byId.has(id), r.name);
+  assert.equal(byId.get(id).score, r.score, r.name);
+ }
+});
+check('Plano West Senior High gets its official TEA score', () => {
+ const pw = teaFile.campuses.find(c => c.id === '043910010');
+ assert.equal(pw.name, 'PLANO WEST SENIOR H S');
+ assert.equal(pw.rating, 'B');
+ assert.equal(pw.score, 88);
+});
+check('TEA scores load ahead of the A-list and CFB fallback', () => {
+ assert.ok(inline.includes('state.ratings=[...tea,...aList]'));
+ assert.ok(inline.includes('if(!state.teaLoaded)state.ratings.push(...verified)'));
+ assert.ok(!inline.includes('A_ONLY_DISTRICTS'));
 });
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');

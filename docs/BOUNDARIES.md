@@ -71,3 +71,9 @@ Sources:
 - `plano-attendance-2025.geojson` matches Plano ISD's live SchoolFinder FeatureServer for all 62 campus zones, vertex for vertex. The service layers are still named `2526` and were last edited in March–April 2025.
 - The dashboard therefore shows Plano with a blue **공식 검색기 동일** badge: it is the district's own current data, but the district has not labelled it 2026–27, so it is never shown as **현행**.
 - Re-check with `node scripts/check-plano-boundaries.mjs`. It exits 1 if a layer is renamed (for example to `2627`), a zone is added or removed, or any geometry changes.
+
+## TEA 2026 campus scores
+
+- `tea-2026-campus-ratings.json` holds TEA's official 2026 overall rating and score for every campus TEA rated in the six districts (292 campuses, 9 Not Rated), extracted from the 2026 Statewide Multi-Year Ratings spreadsheet, sheet "2026 State Summary". The file records the source URL, download date and SHA-256 of the spreadsheet.
+- These scores load first. The DFWChild A-lists stay for campus addresses and as a fallback, and all 108 of their scores match TEA by campus number.
+- `aliases` maps TEA spellings to the dashboard's names (for example `STEM ACADEMY AT GRIFFIN MIDDLE` → `Griffin Middle School`). Frisco's "Bright Elementary" is left unmatched because TEA lists only `BRIGHT ACAD` and the two could not be confirmed as the same campus.
