@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 const directory = JSON.parse(readFileSync(new URL('../docs/district-schools-2026.json', import.meta.url), 'utf8'));
@@ -143,6 +144,19 @@ check('Plano is labelled as an official-finder match, never as current', () => {
  assert.ok(inline.includes("ZONE_STATUS={FISD:'current',PISD:'official',AISD:'ref'}"));
  assert.ok(inline.includes('공식 검색기 동일'));
  assert.ok(!/PISD:'current'/.test(inline));
+});
+// --- Self-hosted Leaflet and retired copies -----------------------------------
+check('Leaflet JS is self-hosted and matches its pinned SRI hash', () => {
+ assert.ok(!html.includes('unpkg.com'), 'no CDN script');
+ const tag = html.match(/<script src="\.\/vendor\/leaflet-1\.9\.4\.js" integrity="sha256-([^"]+)">/);
+ assert.ok(tag, 'local Leaflet script tag');
+ const digest = createHash('sha256').update(readFileSync(new URL('../docs/vendor/leaflet-1.9.4.js', import.meta.url))).digest('base64');
+ assert.equal(digest, tag[1]);
+});
+check('retired reviewed.html only redirects to the dashboard', () => {
+ const old = readFileSync(new URL('../docs/reviewed.html', import.meta.url), 'utf8');
+ assert.ok(old.includes('http-equiv="refresh"') && old.includes('url=./'));
+ assert.ok(!old.includes('<script'));
 });
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');
