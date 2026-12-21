@@ -182,5 +182,11 @@ check('TEA scores load ahead of the A-list and CFB fallback', () => {
  assert.ok(inline.includes('if(!state.teaLoaded)state.ratings.push(...verified)'));
  assert.ok(!inline.includes('A_ONLY_DISTRICTS'));
 });
+check('Frisco Bright zone school maps to TEA Bright Academy', () => {
+ const bright = teaFile.campuses.find(c => c.id === '043905108');
+ assert.ok(bright.aliases.includes('Bright Elementary'));
+ const zone = frisco.data.find(z => z.name === 'Bright Elementary');
+ assert.ok(zone.address.startsWith('7600 Woodstream Dr'));
+});
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');
