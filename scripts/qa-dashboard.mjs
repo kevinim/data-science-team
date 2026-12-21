@@ -116,5 +116,26 @@ check('unrated campuses in A-only districts are labelled, not shown as failed', 
  assert.ok(!inline.includes("'TEA 점수 미확인':`2026"));
  assert.ok(!ratings.data.some(r => /plano west/i.test(r.name)), 'Plano West must not get an invented score');
 });
+// --- Frisco 2026–27 local snapshot -------------------------------------------
+const frisco = JSON.parse(readFileSync(new URL('../docs/frisco-borders-2627.json', import.meta.url), 'utf8'));
+check('Frisco snapshot carries provenance metadata', () => {
+ assert.equal(frisco.metadata.schoolYear, '2026–27');
+ assert.equal(frisco.metadata.sourceUrl, 'https://static.friscoisd.org/js/json/school.borders.2627.json');
+ assert.match(frisco.metadata.retrievedAt, /^\d{4}-\d{2}-\d{2}$/);
+ assert.match(frisco.metadata.sha256, /^[0-9a-f]{64}$/);
+ assert.equal(frisco.metadata.features, frisco.data.length);
+});
+check('Frisco snapshot passes the dashboard converter', () => {
+ const src = inline.match(/function zoneNameKey[\s\S]*?\n\}\nfunction convertFriscoZones[\s\S]*?\n\}\n/);
+ assert.ok(src, 'convertFriscoZones not found');
+ const ctx = {};
+ new Script(src[0] + 'this.out = convertFriscoZones(DATA);').runInNewContext(Object.assign(ctx, {DATA: frisco.data}));
+ assert.equal(ctx.out.length, frisco.data.length);
+ for (const [lvl, min] of Object.entries({elementary: 40, middle: 15, high: 10})) assert.ok(ctx.out.filter(f => f.properties.gradeLevel === lvl).length >= min, lvl);
+});
+check('Frisco loader falls back to the local snapshot', () => {
+ assert.ok(inline.includes("fallback:'./frisco-borders-2627.json'"));
+ assert.ok(inline.includes('로컬 스냅샷'));
+});
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');
