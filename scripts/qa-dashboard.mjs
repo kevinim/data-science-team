@@ -39,7 +39,7 @@ check('all 11 ZIP geometries available', () => {
  for (const zip of ['75093','75024','75025','75035','75034','75036','75033','75013','75078','75056','75010']) assert.ok(zipSet.has(zip),zip);
 });
 check('existing A-only ratings are valid', () => assert.ok(ratings.data.every(r => r.year === 2026 && r.rating === 'A' && r.score >= 90)));
-check('historical boundary disclaimers', () => ['2025–26 공식 GIS 참고 도형','2019/2023 과거 도형','GIS 미검증'].forEach(x => assert.ok(html.includes(x), x)));
+check('boundary status disclaimers', () => ['공식 SchoolFinder 서비스와 동일','2026–27 공식 연도 표기 없음','2019/2023 과거 도형','GIS 미검증'].forEach(x => assert.ok(html.includes(x), x)));
 check('Plano official 2025-26 source clearly marked historical', () => {
  assert.equal(plano.type,'FeatureCollection');
  assert.equal(plano.metadata.sourceYear,'2025–26');
@@ -136,6 +136,13 @@ check('Frisco snapshot passes the dashboard converter', () => {
 check('Frisco loader falls back to the local snapshot', () => {
  assert.ok(inline.includes("fallback:'./frisco-borders-2627.json'"));
  assert.ok(inline.includes('로컬 스냅샷'));
+});
+check('Plano is labelled as an official-finder match, never as current', () => {
+ assert.equal(plano.metadata.liveServiceCheck.result, 'identical');
+ assert.match(plano.metadata.liveServiceCheck.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
+ assert.ok(inline.includes("ZONE_STATUS={FISD:'current',PISD:'official',AISD:'ref'}"));
+ assert.ok(inline.includes('공식 검색기 동일'));
+ assert.ok(!/PISD:'current'/.test(inline));
 });
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');

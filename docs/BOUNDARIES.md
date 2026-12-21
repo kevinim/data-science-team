@@ -65,3 +65,9 @@ Sources:
 - `frisco-borders-2627.json` is a fallback copy of Frisco ISD's official zone-finder file (`https://static.friscoisd.org/js/json/school.borders.2627.json`), saved with its retrieval date and SHA-256 in `metadata`.
 - The dashboard still loads the live file first. It switches to the snapshot only when the live file fails, and the status panel says so with the snapshot date.
 - Refresh it with `node scripts/refresh-frisco-snapshot.mjs`. The script applies the same checks as the dashboard's converter and does not overwrite the file if the download is malformed.
+
+## Plano: official SchoolFinder match (checked 2026-12-20)
+
+- `plano-attendance-2025.geojson` matches Plano ISD's live SchoolFinder FeatureServer for all 62 campus zones, vertex for vertex. The service layers are still named `2526` and were last edited in March–April 2025.
+- The dashboard therefore shows Plano with a blue **공식 검색기 동일** badge: it is the district's own current data, but the district has not labelled it 2026–27, so it is never shown as **현행**.
+- Re-check with `node scripts/check-plano-boundaries.mjs`. It exits 1 if a layer is renamed (for example to `2627`), a zone is added or removed, or any geometry changes.
