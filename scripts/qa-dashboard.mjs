@@ -189,4 +189,38 @@ check('Frisco Bright zone school maps to TEA Bright Academy', () => {
  assert.ok(zone.address.startsWith('7600 Woodstream Dr'));
 });
 
+// --- Allen scores and the complete school list ------------------------------------
+const allen = JSON.parse(readFileSync(new URL('../docs/allen-attendance-historical.geojson', import.meta.url), 'utf8'));
+const app = {}; // the page's own functions, without a DOM
+{
+ const take = name => { const m = inline.match(new RegExp('^function ' + name + '\\([\\s\\S]*?(?=^(?:async )?function |^// |^window\\.)', 'm')); assert.ok(m, name); return m[0]; };
+ const src = ['canonical','scoreRecord','score','zoneNameKey','schoolForZone','addSchool','teaDisplayName','addMissingTeaSchools'].map(take).join('\n');
+ const rows = teaFile.campuses.flatMap(c => [c.name, ...c.aliases].map(name => ({id:c.id, campus:c.name, type:c.type, grades:c.grades, name, district:c.district, score:c.score})));
+ const schools = ratings.data.filter(r => ['AISD','PROSPER'].includes(r.district)).map(r => ({name:r.name, district:r.district, type:/elementary/i.test(r.name) ? 'elementary' : /middle/i.test(r.name) ? 'middle' : 'high'}));
+ Object.assign(app, {state:{ratings:rows, schools}, GeoUtils:G, drawSchools(){}, drawList(){}});
+ new Script(src + '\naddMissingTeaSchools();').runInNewContext(app);
+}
+check('every Allen zone school gets its TEA score and opens its own campus', () => {
+ const names = new Set(allen.features.map(f => f.properties.school + '|' + f.properties.gradeLevel));
+ assert.equal(names.size, 20);
+ for (const n of names) {
+  const [school, level] = n.split('|'), zone = {district:'AISD', level, school};
+  const want = app.score(school, 'AISD'), hit = app.schoolForZone(zone);
+  assert.ok(Number.isInteger(want), school + ' has no score');
+  assert.ok(hit, school + ' has no list entry');
+  assert.equal(app.score(hit.name, 'AISD'), want, school);
+ }
+ assert.equal(app.score('Story Elementary School', 'AISD'), 70);
+});
+check('Allen and Prosper elementaries are listed whatever their grade', () => {
+ for (const d of ['AISD','PROSPER']) {
+  const ids = app.state.schools.filter(s => s.district === d && s.type === 'elementary').map(s => app.scoreRecord(s.name, d)?.id);
+  const want = teaFile.campuses.filter(c => c.district === d && c.type === 'Elementary' && c.grades !== 'EE - PK').map(c => c.id);
+  assert.equal(new Set(ids).size, ids.length, d + ' duplicate');
+  for (const id of want) assert.ok(ids.includes(id), d + ' ' + id);
+  assert.ok(!app.state.schools.some(s => s.source === 'TEA 2026' && /early childhood/i.test(s.name)), d + ' preschool listed as elementary');
+ }
+});
+check('school list is not cut off', () => assert.ok(!/items\.slice\([^)]*\)\.map\(/.test(inline)));
+
 console.log('Dashboard QA: ' + tests + ' checks passed.');
