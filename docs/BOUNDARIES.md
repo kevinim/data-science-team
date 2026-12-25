@@ -77,3 +77,9 @@ Sources:
 - `tea-2026-campus-ratings.json` holds TEA's official 2026 overall rating and score for every campus TEA rated in the six districts (292 campuses, 9 Not Rated), extracted from the 2026 Statewide Multi-Year Ratings spreadsheet, sheet "2026 State Summary". The file records the source URL, download date and SHA-256 of the spreadsheet.
 - These scores load first. The DFWChild A-lists stay for campus addresses and as a fallback, and all 108 of their scores match TEA by campus number.
 - `aliases` maps TEA spellings to the dashboard's names (for example `STEM ACADEMY AT GRIFFIN MIDDLE` → `Griffin Middle School`). Frisco's zone file calls the Bright zone school "Bright Elementary"; it is TEA's `BRIGHT ACAD` (043905108). Both list 7600 Woodstream Dr, and Frisco ISD says Bright Academy automatically enrolls students who live in the Bright attendance zone.
+
+## Added 2026-12-25
+
+- **75002 (East Allen)**: ACS 2020–2024 5-year values from the Census table-based summary files (B01001, B01002, B11005, B19013, B02018). The same calculation reproduced every published value of the 11 earlier ZIPs. Polygon: 2020 ZCTA from Census TIGERweb, simplified (0.3% area difference).
+- **`nces-campus-locations.json`**: NCES EDGE Public School Locations 2024–25, joined to TEA campuses by exact name within each district. Used only where no earlier source had a position. For the 142 campuses that already had one, the two sources agree within 400 m.
+- Listed schools that resolve to the same TEA campus are merged into one entry.

@@ -34,10 +34,12 @@ check('all 2026 CFB ratings valid', () => {
  assert.ok(directory.ratings.every(r => r.rating === (r.score >= 90 ? 'A' : r.score >= 80 ? 'B' : r.score >= 70 ? 'C' : r.score >= 60 ? 'D' : 'F')));
 });
 check('CFB scores reference official evidence', () => assert.ok(directory.ratings.every(r => r.official === directory.sources.CFBratings)));
-check('all 11 ZIP geometries available', () => {
+check('every compared ZIP has a geometry', () => {
  assert.equal(zips.type, 'FeatureCollection');
  const zipSet = new Set(zips.features.map(f => String(f.properties?.ZCTA5CE20)));
- for (const zip of ['75093','75024','75025','75035','75034','75036','75033','75013','75078','75056','75010']) assert.ok(zipSet.has(zip),zip);
+ const compared = [...html.matchAll(/^\{z:'(\d{5})'/gm)].map(m => m[1]);
+ for (const zip of ['75093','75024','75025','75035','75034','75036','75033','75013','75002','75078','75056','75010']) assert.ok(compared.includes(zip),zip);
+ assert.deepEqual([...zipSet].sort(), [...compared].sort()); // the page refuses to draw any ZIP when these differ
 });
 check('existing A-only ratings are valid', () => assert.ok(ratings.data.every(r => r.year === 2026 && r.rating === 'A' && r.score >= 90)));
 check('boundary status disclaimers', () => ['공식 SchoolFinder 서비스와 동일','2026–27 공식 연도 표기 없음','2019/2023 과거 도형','GIS 미검증'].forEach(x => assert.ok(html.includes(x), x)));
@@ -194,7 +196,7 @@ const allen = JSON.parse(readFileSync(new URL('../docs/allen-attendance-historic
 const app = {}; // the page's own functions, without a DOM
 {
  const take = name => { const m = inline.match(new RegExp('^function ' + name + '\\([\\s\\S]*?(?=^(?:async )?function |^// |^window\\.)', 'm')); assert.ok(m, name); return m[0]; };
- const src = ['canonical','scoreRecord','score','zoneNameKey','schoolForZone','addSchool','teaDisplayName','addMissingTeaSchools'].map(take).join('\n');
+ const src = ['canonical','scoreRecord','score','zoneNameKey','schoolForZone','addSchool','teaDisplayName','addMissingTeaSchools','mergeSameCampuses','applyCampusLocations'].map(take).join('\n');
  const rows = teaFile.campuses.flatMap(c => [c.name, ...c.aliases].map(name => ({id:c.id, campus:c.name, type:c.type, grades:c.grades, name, district:c.district, score:c.score})));
  const schools = ratings.data.filter(r => ['AISD','PROSPER'].includes(r.district)).map(r => ({name:r.name, district:r.district, type:/elementary/i.test(r.name) ? 'elementary' : /middle/i.test(r.name) ? 'middle' : 'high'}));
  Object.assign(app, {state:{ratings:rows, schools}, GeoUtils:G, drawSchools(){}, drawList(){}});
@@ -221,6 +223,27 @@ check('Allen and Prosper elementaries are listed whatever their grade', () => {
   assert.ok(!app.state.schools.some(s => s.source === 'TEA 2026' && /early childhood/i.test(s.name)), d + ' preschool listed as elementary');
  }
 });
-check('school list is not cut off', () => assert.ok(!/items\.slice\([^)]*\)\.map\(/.test(inline)));
+check('school list and map markers are not cut off', () => assert.ok(!/items\.slice\(/.test(inline)));
+const nces = JSON.parse(readFileSync(new URL('../docs/nces-campus-locations.json', import.meta.url), 'utf8'));
+check('one TEA campus is listed once', () => {
+ app.state.schools = [
+  {name:'Curtis Middle School', type:'middle', district:'AISD'},
+  {name:'Walter & Lois Curtis Middle School', type:'middle', district:'AISD', address:'A'},
+  {name:'VANDERVENTER MIDDLE SCHOOL', type:'middle', district:'FISD', ll:[33.128364,-96.752211]},
+  {name:'Vandeventer Middle School', type:'middle', district:'FISD'}];
+ app.mergeSameCampuses();
+ assert.deepEqual(Array.from(app.state.schools, s => s.name), ['Walter & Lois Curtis Middle School','Vandeventer Middle School']);
+ assert.deepEqual(Array.from(app.state.schools[1].ll), [33.128364,-96.752211]);
+});
+check('NCES positions are sourced, in area, and never replace an existing one', () => {
+ assert.ok(nces.metadata.sourceUrl.startsWith('https://nces.ed.gov/'));
+ const ids = new Set(teaFile.campuses.map(c => c.id));
+ assert.equal(new Set(nces.schools.map(s => s.id)).size, nces.schools.length);
+ for (const s of nces.schools) assert.ok(ids.has(s.id) && /^48\d{10}$/.test(s.nces) && s.ll[0] > 32.8 && s.ll[0] < 33.4 && s.ll[1] > -97.2 && s.ll[1] < -96.5, s.name);
+ app.state.schools = [{name:'Boyd Elementary', type:'elementary', district:'AISD'}, {name:'Story Elementary School', type:'elementary', district:'AISD', ll:[1,2]}];
+ app.applyCampusLocations(nces.schools);
+ assert.ok(app.state.schools[0].ll[0] > 33 && app.state.schools[0].address);
+ assert.deepEqual(app.state.schools[1].ll, [1,2]);
+});
 
 console.log('Dashboard QA: ' + tests + ' checks passed.');
